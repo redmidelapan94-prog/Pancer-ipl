@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ERP RT 04 - Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f1f5f9; }
+        .sidebar-active { background: #2563eb; color: white; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        input, select, textarea { outline: none; transition: border 0.2s; }
+        input:focus { border-color: #2563eb !important; }
+    </style>
+</head>
+<body class="antialiased text-slate-800">
+
+<div class="flex flex-col md:flex-row min-h-screen">
+    <div class="md:hidden bg-white p-4 border-b flex justify-between items-center sticky top-0 z-[100]">
+        <div class="flex items-center gap-2 font-bold text-blue-600">
+            <i data-lucide="home"></i> ERP RT 04
+        </div>
+        <button onclick="toggleMenu()" class="p-2 bg-slate-100 rounded-lg"><i data-lucide="menu"></i></button>
+    </div>
+
+    <nav id="sidebar" class="hidden md:flex flex-col w-full md:w-72 bg-white border-r p-6 fixed md:sticky top-0 h-screen z-50">
+        <div class="hidden md:flex items-center gap-3 text-2xl font-bold text-blue-600 mb-10 px-2">
+            <div class="p-2 bg-blue-600 text-white rounded-lg"><i data-lucide="shield-check"></i></div>
+            RT 04 Admin
+        </div>
+        
+        <div class="space-y-2">
+            <button onclick="showTab('dashboard')" class="nav-btn w-full flex items-center gap-3 p-4 rounded-xl sidebar-active" id="btn-dashboard">
+                <i data-lucide="layout-grid"></i> Dashboard
+            </button>
+            <button onclick="showTab('warga')" class="nav-btn w-full flex items-center gap-3 p-4 rounded-xl hover:bg-slate-50 transition text-slate-600" id="btn-warga">
+                <i data-lucide="users"></i> Data Warga
+            </button>
+            <button onclick="showTab('pembayaran')" class="nav-btn w-full flex items-center gap-3 p-4 rounded-xl hover:bg-slate-50 transition text-slate-600" id="btn-pembayaran">
+                <i data-lucide="receipt"></i> Pembayaran IPL
+            </button>
+            <button onclick="showTab('pengeluaran')" class="nav-btn w-full flex items-center gap-3 p-4 rounded-xl hover:bg-slate-50 transition text-slate-600" id="btn-pengeluaran">
+                <i data-lucide="wallet"></i> Pengeluaran Kas
+            </button>
+            <button onclick="showTab('cek-ipl')" class="nav-btn w-full flex items-center gap-3 p-4 rounded-xl hover:bg-slate-50 transition text-slate-600" id="btn-cek-ipl">
+                <i data-lucide="search-check"></i> Cek Status IPL
+            </button>
+            <button onclick="showTab('komplain')" class="nav-btn w-full flex items-center gap-3 p-4 rounded-xl hover:bg-slate-50 transition text-slate-600" id="btn-komplain">
+                <i data-lucide="message-circle"></i> Komplain
+            </button>
+        </div>
+        
+        <div class="mt-auto p-4 bg-blue-50 rounded-2xl">
+            <p class="text-xs text-blue-600 font-bold uppercase tracking-wider mb-1">Status Sistem</p>
+            <div class="flex items-center gap-2 text-sm text-blue-800">
+                <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span> Terhubung Cloud
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-1 p-4 md:p-10 pb-20">
+        
+        <section id="dashboard" class="tab-content active">
+            <h1 class="text-3xl font-bold mb-2">Ringkasan RT 04</h1>
+            <p class="text-slate-500 mb-8 text-sm">Update otomatis dari data transaksi warga.</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2">
+                        <i data-lucide="bar-chart-3" class="text-blue-500"></i> Keuangan (IPL vs Kas)
+                    </h3>
+                    <canvas id="barChart"></canvas>
+                </div>
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2">
+                        <i data-lucide="pie-chart" class="text-emerald-500"></i> Rasio Pembayaran IPL
+                    </h3>
+                    <canvas id="pieChart"></canvas>
+                </div>
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <h3 class="font-bold text-slate-700 mb-4 flex items-center gap-2">
+                        <i data-lucide="trending-up" class="text-indigo-500"></i> Demografi Hunian
+                    </h3>
+                    <canvas id="lineChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="warga" class="tab-content">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold">Data Warga</h2>
+                    <p class="text-slate-500 text-sm">Master data seluruh warga RT 04.</p>
+                </div>
+                <input type="file" id="importWarga" class="hidden" onchange="importWargaExcel(event)">
+                <button onclick="document.getElementById('importWarga').click()" class="bg-emerald-500 text-white px-5 py-2.5 rounded-xl flex items-center gap-2 text-sm font-semibold hover:bg-emerald-600 transition shadow-lg shadow-emerald-100">
+                    <i data-lucide="file-up" size="18"></i> Impor Master Excel
+                </button>
+            </div>
+            
+            <form id="formWarga" class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 mb-8 grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="space-y-1">
+                    <label class="text-xs font-bold text-slate-500 px-1">Nama Lengkap</label>
+                    <input type="text" id="wNama" placeholder="Contoh: Budi Santoso" class="w-full border border-slate-200 p-2.5 rounded-xl" required>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-bold text-slate-500 px-1">Alamat/No Rumah</label>
+                    <input type="text" id="wAlamat" placeholder="Blok A / 01" class="w-full border border-slate-200 p-2.5 rounded-xl" required>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-bold text-slate-500 px-1">Status Hunian</label>
+                    <select id="wStatus" class="w-full border border-slate-200 p-2.5 rounded-xl">
+                        <option value="Tetap">Warga Tetap</option>
+                        <option value="Kontrak">Kontrak/Kos</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="text-xs font-bold text-slate-500 px-1">Nomor WA</label>
+                    <input type="text" id="wTelp" placeholder="08xxx" class="w-full border border-slate-200 p-2.5 rounded-xl" required>
+                </div>
+                <button type="submit" class="bg-blue-600 text-white p-3 rounded-xl md:col-span-4 font-bold hover:bg-blue-700 shadow-lg shadow-blue-100">Daftarkan Warga</button>
+            </form>
+
+            <div class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="w-full text-left border-collapse" id="tableWarga">
+                        <thead class="bg-slate-50 border-b border-slate-100">
+                            <tr class="text-slate-500 text-xs uppercase tracking-widest font-bold">
+                                <th class="p-5">Nama</th><th class="p-5">Alamat</th><th class="p-5">Status</th><th class="p-5">WA</th><th class="p-5">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="pembayaran" class="tab-content">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Iuran Pemeliharaan Lingkungan (IPL)</h2>
+                <button onclick="exportData('pembayaran')" class="bg-indigo-500 text-white px-5 py-2.5 rounded-xl flex items-center gap-2 text-sm font-semibold shadow-lg shadow-indigo-100">
+                    <i data-lucide="download-cloud" size="18"></i> Ekspor Laporan
+                </button>
+            </div>
+            <form id="formIPL" class="bg-white p-6 rounded-3xl shadow-sm border mb-8 grid grid-cols-1 md:grid-cols-5 gap-4">
+                <input type="text" id="pNama" placeholder="Nama Warga" class="border border-slate-200 p-2.5 rounded-xl col-span-1 md:col-span-2" required>
+                <input type="number" id="pBiaya" placeholder="Nominal Rp" class="border border-slate-200 p-2.5 rounded-xl" required>
+                <input type="text" id="pKeterangan" placeholder="Bulan (Jan/Feb...)" class="border border-slate-200 p-2.5 rounded-xl" required>
+                <button type="submit" class="bg-blue-600 text-white p-2.5 rounded-xl font-bold">Simpan</button>
+            </form>
+            <div class="bg-white rounded-3xl border shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="w-full text-left" id="tableIPL">
+                        <thead class="bg-slate-50 text-xs font-bold text-slate-500">
+                            <tr><th class="p-5">Warga</th><th class="p-5">Nominal</th><th class="p-5">Bulan</th><th class="p-5">Aksi</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="pengeluaran" class="tab-content">
+            <h2 class="text-2xl font-bold mb-6 text-red-600 flex items-center gap-2">
+                <i data-lucide="trending-down"></i> Pengeluaran Kas RT
+            </h2>
+            <form id="formKas" class="bg-white p-6 rounded-3xl shadow-sm border mb-8 grid grid-cols-1 md:grid-cols-4 gap-4">
+                <select id="kJenis" class="border border-slate-200 p-2.5 rounded-xl">
+                    <option value="Lampu Jalan">Perbaikan Lampu</option>
+                    <option value="CCTV">Maintenance CCTV</option>
+                    <option value="Token">Token Listrik Pos</option>
+                </select>
+                <input type="number" id="kNominal" placeholder="Biaya (Rp)" class="border border-slate-200 p-2.5 rounded-xl" required>
+                <input type="text" id="kKet" placeholder="Keterangan Detail" class="border border-slate-200 p-2.5 rounded-xl" required>
+                <button type="submit" class="bg-red-500 text-white p-2.5 rounded-xl font-bold">Input Pengeluaran</button>
+            </form>
+            <div class="bg-white rounded-3xl border shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="w-full text-left text-sm" id="tableKas">
+                        <thead class="bg-red-50 text-red-800">
+                            <tr><th class="p-5">Kategori</th><th class="p-5">Nominal</th><th class="p-5">Detail</th><th class="p-5">Hapus</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="cek-ipl" class="tab-content">
+            <h2 class="text-2xl font-bold mb-2">Monitor Tunggakan</h2>
+            <p class="text-slate-500 text-sm mb-6">Data ini terkoneksi otomatis antara Data Warga & Pembayaran.</p>
+            <div class="bg-white rounded-3xl border shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="w-full text-left" id="tableCekIPL">
+                        <thead class="bg-slate-50 text-xs font-bold text-slate-500 uppercase tracking-widest">
+                            <tr><th class="p-5">Nama Warga</th><th class="p-5">Rumah</th><th class="p-5">Status Pembayaran</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="komplain" class="tab-content">
+            <h2 class="text-2xl font-bold mb-6 flex items-center gap-2"><i data-lucide="alert-circle" class="text-orange-500"></i> Komplain Warga</h2>
+            <form id="formKomplain" class="bg-white p-6 rounded-3xl shadow-sm border mb-8 space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="cNama" placeholder="Nama Anda" class="border p-3 rounded-xl" required>
+                    <input type="text" id="cAlamat" placeholder="No Rumah" class="border p-3 rounded-xl" required>
+                </div>
+                <textarea id="cKet" placeholder="Apa masalahnya? (cth: Lampu mati, Sampah telat)" class="w-full border p-3 rounded-xl h-32" required></textarea>
+                <button type="submit" class="bg-orange-500 text-white px-8 py-3 rounded-xl font-bold hover:bg-orange-600 transition shadow-lg shadow-orange-100">Kirim Laporan</button>
+            </form>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="listKomplain"></div>
+        </section>
+
+    </main>
+</div>
+
+<script>
+    // --- DATABASE CONFIG (WAJIB DIISI) ---
+    const BIN_ID = '698b9fbbae596e708f20d560'; 
+    const API_KEY = '$2a$10$FUI8F2MMgjqFvFj99MEtheRmuhxuu4IifRvO1tfOQiNpXQOCSAOSy';
+    const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+
+    let appData = { warga: [], pembayaran: [], pengeluaran: [], komplain: [] };
+    let charts = {};
+
+    // --- CORE LOGIC ---
+    async function init() {
+        lucide.createIcons();
+        await fetchData();
+        renderAll();
+    }
+
+    async function fetchData() {
+        try {
+            const res = await fetch(API_URL, { headers: { 'X-Master-Key': API_KEY } });
+            const result = await res.json();
+            if (result.record) appData = result.record;
+        } catch (e) { alert("Sistem offline, data lokal dimuat."); }
+    }
+
+    async function syncCloud() {
+        try {
+            await fetch(API_URL, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-Master-Key': API_KEY },
+                body: JSON.stringify(appData)
+            });
+        } catch (e) { console.error("Cloud Sync Error"); }
+    }
+
+    // --- RENDERERS ---
+    function renderAll() {
+        renderWarga();
+        renderIPL();
+        renderKas();
+        renderCekIPL();
+        renderKomplain();
+        updateDashboard();
+    }
+
+    function renderWarga() {
+        const tb = document.querySelector('#tableWarga tbody');
+        tb.innerHTML = appData.warga.map((w, i) => `
+            <tr class="hover:bg-slate-50 transition">
+                <td class="p-5 font-bold text-slate-700">${w.nama}</td>
+                <td class="p-5">${w.alamat}</td>
+                <td class="p-5 text-xs"><span class="px-3 py-1 bg-slate-100 rounded-full">${w.status}</span></td>
+                <td class="p-5">${w.telp}</td>
+                <td class="p-5"><button onclick="deleteData('warga', ${i})" class="text-red-400 hover:text-red-600"><i data-lucide="trash-2" size="18"></i></button></td>
+            </tr>
+        `).join('');
+        lucide.createIcons();
+    }
+
+    function renderIPL() {
+        const tb = document.querySelector('#tableIPL tbody');
+        tb.innerHTML = appData.pembayaran.map((p, i) => `
+            <tr>
+                <td class="p-5 font-semibold">${p.nama}</td>
+                <td class="p-5 text-emerald-600 font-bold">Rp ${Number(p.biaya).toLocaleString()}</td>
+                <td class="p-5 italic text-slate-500">${p.keterangan}</td>
+                <td class="p-5 flex gap-2">
+                    <button onclick="editIPL(${i})" class="p-2 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="edit-3" size="16"></i></button>
+                    <button onclick="deleteData('pembayaran', ${i})" class="p-2 bg-red-50 text-red-600 rounded-lg"><i data-lucide="trash-2" size="16"></i></button>
+                </td>
+            </tr>
+        `).join('');
+        lucide.createIcons();
+    }
+
+    function renderKas() {
+        const tb = document.querySelector('#tableKas tbody');
+        tb.innerHTML = appData.pengeluaran.map((k, i) => `
+            <tr>
+                <td class="p-5 font-bold">${k.jenis}</td>
+                <td class="p-5 text-red-500 font-bold">Rp ${Number(k.nominal).toLocaleString()}</td>
+                <td class="p-5">${k.ket}</td>
+                <td class="p-5"><button onclick="deleteData('pengeluaran', ${i})" class="text-red-300"><i data-lucide="x-circle"></i></button></td>
+            </tr>
+        `).join('');
+        lucide.createIcons();
+    }
+
+    function renderCekIPL() {
+        const tb = document.querySelector('#tableCekIPL tbody');
+        const lunasNames = appData.pembayaran.map(p => p.nama.toLowerCase().trim());
+        
+        tb.innerHTML = appData.warga.map(w => {
+            const lunas = lunasNames.includes(w.nama.toLowerCase().trim());
+            return `
+                <tr>
+                    <td class="p-5 font-bold text-slate-700">${w.nama}</td>
+                    <td class="p-5 text-slate-500">${w.alamat}</td>
+                    <td class="p-5">
+                        <span class="px-4 py-1.5 rounded-full text-xs font-bold ${lunas ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
+                            ${lunas ? 'SUDAH LUNAS' : 'BELUM BAYAR'}
+                        </span>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function renderKomplain() {
+        const div = document.getElementById('listKomplain');
+        div.innerHTML = appData.komplain.map(k => `
+            <div class="bg-white p-6 rounded-3xl border-l-4 border-orange-400 shadow-sm">
+                <h4 class="font-bold">${k.nama} <span class="text-slate-400 text-xs font-normal">(${k.alamat})</span></h4>
+                <p class="mt-2 text-slate-600 text-sm leading-relaxed">${k.ket}</p>
+            </div>
+        `).join('');
+    }
+
+    // --- HANDLERS ---
+    document.getElementById('formWarga').onsubmit = (e) => {
+        e.preventDefault();
+        appData.warga.push({
+            nama: document.getElementById('wNama').value,
+            alamat: document.getElementById('wAlamat').value,
+            status: document.getElementById('wStatus').value,
+            telp: document.getElementById('wTelp').value
+        });
+        saveAndGo(e);
+    };
+
+    document.getElementById('formIPL').onsubmit = (e) 
